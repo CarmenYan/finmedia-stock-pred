@@ -56,21 +56,12 @@ python src/rf_lr_8020_jiayi.py prepare --project-root . --output-dir results/rf_
 python src/rf_lr_8020_jiayi.py train --project-root . --output-dir results/rf_lr_run --model rf
 python src/rf_lr_8020_jiayi.py train --project-root . --output-dir results/rf_lr_run --model lr
 python src/rf_lr_8020_jiayi.py evaluate --project-root . --output-dir results/rf_lr_run
-```
-
-## What's where
-
-```
-├── data/          data description (the data itself is on Google Drive)
-├── figures/       all figures, saved at 300 dpi
-├── results/       model results as CSV files
-├── report/        midterm report and final presentation slides (PDF)
-├── src/           notebooks and scripts
-├── .gitignore
-├── LICENSE
-├── README.md
-└── environment.yml
-```
+```cd ~/Courses/DATA1030-proj
+git status
+git add README.md
+git commit -m "Update README"
+git pull --rebase
+git push
 
 ## What's where
 
