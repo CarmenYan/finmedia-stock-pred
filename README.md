@@ -1,84 +1,86 @@
-# finmedia-stock-pred
-Does financial media content help predict next-day stock returns?
+# Financial News and Next-Day Stock Direction
 
-*Can the news help tell us where a stock is headed tomorrow? Let's find out!*
+Does news sentiment help predict whether a stock closes higher tomorrow? We compare models that use only past prices with models that also use FinBERT news sentiment, for Apple (AAPL) and Johnson & Johnson (JNJ).
 
-## Overview
+DATA1030, Brown University, Fall 2026. Carmen Yan, Jiayi Zhou, Hung-Jen Wang.
 
-This project predicts whether a stock's closing price will rise on the next trading day, using price history and the sentiment of financial news articles scored with FinBERT. We compare a price-only model with a model that also uses news sentiment.
+## Summary
 
-Fair warning: markets are hard to predict, so we are not chasing a perfect score here. This project is more of an exploration on whether the mood of the news carries any signal that prices alone don't. Feel free to swap in your own favorite news source and see what happens!
-
-Want to dig deeper? Here are some decent places to start:
-
-* [Yahoo Finance](https://finance.yahoo.com/): stock prices, charts, and the latest news for any ticker
-* [Benzinga](https://www.benzinga.com/): the news outlet behind the articles in our data
-* [FinBERT on Hugging Face](https://huggingface.co/ProsusAI/finbert): the sentiment model we use, you might be able to find how it works here
-
-
-
-## Quick Start
-
-If you wanna run it yourself, here's how.
-
-1. Clone this repo
-   `git clone https://github.com/CarmenYan/finmedia-stock-pred.git`
-2. Install requirements (Python 3.12)
-   `conda env create -f environment.yml`, then `conda activate finmedia-stock-pred`
-3. Get the data, either way works:
-   1. Download `data.zip` from [Google Drive](https://drive.google.com/file/d/1KcK6BuRsoXB4QTyXGvNenAQvH5XVLGGE/view?usp=drive_link) and unzip it in the project root (recommended, same data we used)
-   2. Or collect it yourself: get free API keys from [Alpaca](https://alpaca.markets/), put them in `.env` in the project root (this file is git-ignored) as `API_KEY=...` and `SECRET_KEY=...`, then run `collect_data.ipynb` → `clean_data.ipynb`
-4. Run the notebooks in `src/` in order: `eda.ipynb` → `make_df.ipynb`
-   (FinBERT scoring takes over an hour on a laptop CPU if `data/processed/article_sentiment.parquet` is not there yet)
+- **Task:** binary classification. Target = 1 if the next trading day's close is higher than today's, else 0.
+- **Data:** daily adjusted prices and Benzinga news from the Alpaca API, January 2020 to October 2026 (1,702 trading days per stock).
+- **Features:** three lagged closing prices, plus daily mean FinBERT negative, neutral and positive scores. Days without news use neutral sentiment (0, 1, 0).
+- **Split:** the newest 20% (341 days) is the test set. Five expanding time-series folds with a one-day gap are used for tuning.
+- **Models:** regularized logistic regression, random forest, RBF SVM, and XGBoost with early stopping. RF, LR and XGBoost use five random seeds.
+- **Result:** no model beats the majority-class baseline (54.25% for AAPL, 54.55% for JNJ) on the test set.
 
 ## Data
 
-* News articles: collected from the Alpaca News API (articles published by Benzinga), January 2020 to October 2026.
-  Docs: https://docs.alpaca.markets/docs/news-api
+Raw and processed data are not stored on GitHub. Download `data.zip` from Google Drive and unzip it into the project root:
 
-* Daily stock prices: collected from the Alpaca Market Data API, January 2020 to October 2026.
-  Docs: https://docs.alpaca.markets/docs/about-market-data-api
+https://drive.google.com/file/d/1KcK6BuRsoXB4QTyXGvNenAQvH5XVLGGE/view?usp=drive_link
 
-Variable definitions are in `data/data_description.txt`.
+It contains `data/raw/` (prices and news), `data/processed/` (cleaned news and cached FinBERT scores), and `data/processed/model_features.parquet` (shared feature table used by RF/LR). See `data/data_description.txt` for variable definitions.
 
-The data files (`data/raw/` and `data/processed/`) are not included in this repo because of their size. Download them from [Google Drive](https://drive.google.com/file/d/1KcK6BuRsoXB4QTyXGvNenAQvH5XVLGGE/view?usp=drive_link). The data were collected in October 2026; re-running `collect_data.ipynb` may return a different set of articles.
+To collect the data yourself instead, add an Alpaca API key to a `.env` file (`API_KEY=...`, `SECRET_KEY=...`) and run `src/collect_data.ipynb`. Adjusted prices change after each dividend, so a new download will differ slightly from the shared snapshot.
 
+## How to run
+
+```bash
+conda env create -f environment.yml
+conda activate finmedia-stock-pred
+```
+
+Run the notebooks in `src/` in this order:
+
+1. `collect_data.ipynb`: pull news and prices (skip if you use `data.zip`)
+2. `clean_data.ipynb`: clean news text
+3. `eda.ipynb`: exploratory figures
+4. `make_df.ipynb`: build features and FinBERT scores (reads the cached scores if present)
+5. `svm.ipynb`: SVM model and SHAP
+6. `xgboost_model.ipynb`: XGBoost model, permutation importance and SHAP
+
+Random forest and logistic regression:
+
+```bash
+python src/rf_lr_8020_jiayi.py prepare --project-root . --output-dir results/rf_lr_run --skip-legacy-audit
+python src/rf_lr_8020_jiayi.py train --project-root . --output-dir results/rf_lr_run --model rf
+python src/rf_lr_8020_jiayi.py train --project-root . --output-dir results/rf_lr_run --model lr
+python src/rf_lr_8020_jiayi.py evaluate --project-root . --output-dir results/rf_lr_run
+```
 
 ## Repository structure
 
 ```
-├── data/
-│   ├── raw/                
-│   ├── processed/            
-│   └── data_description.txt  
-├── figures/                  
-├── results/                  
-├── report/                   
-├── src/
-│   ├── collect_data.ipynb 
-│   ├── clean_data.ipynb     
-│   ├── eda.ipynb
-│   ├── make_df.ipynb
-│   └── scratch/            # initial API exploration 
-├── environment.yml
+├── data/          data description (data files via Google Drive)
+├── figures/       all generated figures
+├── results/       model results (CSV) and saved RF/LR runs
+├── report/        midterm report and final presentation (PDF)
+├── src/           notebooks and scripts
 ├── .gitignore
 ├── LICENSE
-└── README.md
+├── README.md
+└── environment.yml
 ```
 
 ## Environment
 
-Developed with Python 3.12. 
+Python 3.14.6
 
-- `python` 3.12
-- `pandas` 3.0.6
-- `numpy` 1.26.4
-- `alpaca-py` 0.44.0
-- `transformers` 4.44.2
-- `torch` 2.5.1
-- `pyarrow` 26.0.0
-- `python-dotenv` 1.2.3
-- `yfinance` 1.7.0
-- `matplotlib` 3.11.0
-- `scikit-learn` 1.9.0
-- `beautifulsoup4` 4.15.0
+| Package | Version |
+| --- | --- |
+| pandas | 3.0.3 |
+| numpy | 2.4.6 |
+| scikit-learn | 1.9.0 |
+| xgboost | 3.2.0 |
+| shap | 0.52.0 |
+| matplotlib | 3.11.0 |
+| transformers | 5.20.1 |
+| torch | 2.13.0 |
+| pyarrow | 26.0.0 |
+| alpaca-py | 0.44.0 |
+| python-dotenv | 1.2.3 |
+| beautifulsoup4 | 4.15.0 |
+
+## License
+
+MIT License. See `LICENSE`.
