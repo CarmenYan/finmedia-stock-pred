@@ -10,7 +10,7 @@ Spoiler: the news didn't help as much as we hoped!
 
 - **The question:** binary classification. The target is 1 if tomorrow's close is higher than today's, otherwise 0.
 - **The data:** daily adjusted prices and Benzinga news from the Alpaca API, January 2020 to October 2026. That's 1,702 trading days per stock.
-- **The features:** the last three closing prices, plus the day's average FinBERT scores for negative, neutral and positive news. Days with no news get neutral sentiment.
+- **The features:** the last three closing prices, plus the day's average FinBERT scores for negative, neutral and positive news. Days with no news get neutral sentiment. SVM and XGBoost assign news by New York calendar date (`make_df.ipynb`); RF and LR use a shared feature table with a 5 p.m. New York cutoff.
 - **The split:** the newest 20% (341 days) is held out for testing. The rest is tuned with five time-ordered folds, always training on the past and checking on the future.
 - **The models:** regularized logistic regression, random forest, SVM with an RBF kernel, and XGBoost with early stopping. RF, LR and XGBoost are each run with five random seeds.
 
@@ -56,12 +56,7 @@ python src/rf_lr_8020_jiayi.py prepare --project-root . --output-dir results/rf_
 python src/rf_lr_8020_jiayi.py train --project-root . --output-dir results/rf_lr_run --model rf
 python src/rf_lr_8020_jiayi.py train --project-root . --output-dir results/rf_lr_run --model lr
 python src/rf_lr_8020_jiayi.py evaluate --project-root . --output-dir results/rf_lr_run
-```cd ~/Courses/DATA1030-proj
-git status
-git add README.md
-git commit -m "Update README"
-git pull --rebase
-git push
+```
 
 ## What's where
 
@@ -89,12 +84,25 @@ git push
 ├── README.md
 └── environment.yml
 ```
-To recreate the environment in one step:
 
-```bash
-conda env create -f environment.yml
-conda activate finmedia-stock-pred
-```
+## Environment
+
+Everything was run with **Python 3.14.6** and these packages:
+
+- pandas 3.0.3
+- numpy 2.4.6
+- scikit-learn 1.9.0
+- xgboost 3.2.0
+- shap 0.52.0
+- matplotlib 3.11.0
+- transformers 5.20.1
+- torch 2.13.0
+- pyarrow 26.0.0
+- alpaca-py 0.44.0
+- python-dotenv 1.2.3
+- beautifulsoup4 4.15.0
+
+`environment.yml` installs all of them in one step (see **Running the code** above).
 
 ## License
 
