@@ -1,45 +1,55 @@
 # Financial News and Next-Day Stock Direction
 
-Does news sentiment help predict whether a stock closes higher tomorrow? We compare models that use only past prices with models that also use FinBERT news sentiment, for Apple (AAPL) and Johnson & Johnson (JNJ).
+Welcome! This is our DATA1030 final project at Brown (Fall 2026), by Carmen Yan, Jiayi Zhou and Hung-Jen Wang.
 
-DATA1030, Brown University, Fall 2026. Carmen Yan, Jiayi Zhou, Hung-Jen Wang.
+We asked a simple question: **if you read today's news about a company, can you guess whether its stock closes higher tomorrow?** We tested this on Apple (AAPL) and Johnson & Johnson (JNJ), comparing models that only see past prices with models that also read the news.
 
-## Summary
+Spoiler: the news didn't help as much as we hoped!
 
-- **Task:** binary classification. Target = 1 if the next trading day's close is higher than today's, else 0.
-- **Data:** daily adjusted prices and Benzinga news from the Alpaca API, January 2020 to October 2026 (1,702 trading days per stock).
-- **Features:** three lagged closing prices, plus daily mean FinBERT negative, neutral and positive scores. Days without news use neutral sentiment (0, 1, 0).
-- **Split:** the newest 20% (341 days) is the test set. Five expanding time-series folds with a one-day gap are used for tuning.
-- **Models:** regularized logistic regression, random forest, RBF SVM, and XGBoost with early stopping. RF, LR and XGBoost use five random seeds.
-- **Result:** no model beats the majority-class baseline (54.25% for AAPL, 54.55% for JNJ) on the test set.
+## What we did
 
-## Data
+- **The question:** binary classification. The target is 1 if tomorrow's close is higher than today's, otherwise 0.
+- **The data:** daily adjusted prices and Benzinga news from the Alpaca API, January 2020 to October 2026. That's 1,702 trading days per stock.
+- **The features:** the last three closing prices, plus the day's average FinBERT scores for negative, neutral and positive news. Days with no news get neutral sentiment.
+- **The split:** the newest 20% (341 days) is held out for testing. The rest is tuned with five time-ordered folds, always training on the past and checking on the future.
+- **The models:** regularized logistic regression, random forest, SVM with an RBF kernel, and XGBoost with early stopping. RF, LR and XGBoost are each run with five random seeds.
 
-Raw and processed data are not stored on GitHub. Download `data.zip` from Google Drive and unzip it into the project root:
+## What we found
 
-https://drive.google.com/file/d/1KcK6BuRsoXB4QTyXGvNenAQvH5XVLGGE/view?usp=drive_link
+- **No model beats the majority baseline** (always guessing "up": 54.25% for AAPL, 54.55% for JNJ).
+- **Adding news doesn't help consistently.** It moves accuracy a little up or down depending on the model.
+- **Most models end up predicting one direction almost every day**, mostly "up" for AAPL and "down" for JNJ.
+- **Sentiment does move the predictions in a sensible way** (less negative news leans "up"), but not enough to help on new dates.
 
-It contains `data/raw/` (prices and news), `data/processed/` (cleaned news and cached FinBERT scores), and `data/processed/model_features.parquet` (shared feature table used by RF/LR). See `data/data_description.txt` for variable definitions.
+## Getting the data
 
-To collect the data yourself instead, add an Alpaca API key to a `.env` file (`API_KEY=...`, `SECRET_KEY=...`) and run `src/collect_data.ipynb`. Adjusted prices change after each dividend, so a new download will differ slightly from the shared snapshot.
+The data files are too big for GitHub, so they live on Google Drive. Download `data.zip`, unzip it in the project root, and you're good to go:
 
-## How to run
+**https://drive.google.com/file/d/1KcK6BuRsoXB4QTyXGvNenAQvH5XVLGGE/view?usp=drive_link**
+
+It includes the raw prices and news, the cleaned news, and the cached FinBERT scores (so you don't have to wait hours for FinBERT to rerun!). Variable definitions are in `data/data_description.txt`.
+
+Want to collect the data yourself? Put your Alpaca keys in a `.env` file (`API_KEY=...` and `SECRET_KEY=...`) and run `src/collect_data.ipynb`. Just note that adjusted prices shift a little after every dividend, so a fresh download won't match our snapshot exactly.
+
+## Running the code
+
+**1. Set up the environment**
 
 ```bash
 conda env create -f environment.yml
 conda activate finmedia-stock-pred
 ```
 
-Run the notebooks in `src/` in this order:
+**2. Run the notebooks in `src/`, in this order**
 
-1. `collect_data.ipynb`: pull news and prices (skip if you use `data.zip`)
-2. `clean_data.ipynb`: clean news text
+1. `collect_data.ipynb`: pull news and prices (skip this if you downloaded `data.zip`)
+2. `clean_data.ipynb`: clean the news text
 3. `eda.ipynb`: exploratory figures
-4. `make_df.ipynb`: build features and FinBERT scores (reads the cached scores if present)
+4. `make_df.ipynb`: build the features and FinBERT scores
 5. `svm.ipynb`: SVM model and SHAP
 6. `xgboost_model.ipynb`: XGBoost model, permutation importance and SHAP
 
-Random forest and logistic regression:
+**3. Run random forest and logistic regression**
 
 ```bash
 python src/rf_lr_8020_jiayi.py prepare --project-root . --output-dir results/rf_lr_run --skip-legacy-audit
@@ -48,13 +58,13 @@ python src/rf_lr_8020_jiayi.py train --project-root . --output-dir results/rf_lr
 python src/rf_lr_8020_jiayi.py evaluate --project-root . --output-dir results/rf_lr_run
 ```
 
-## Repository structure
+## What's where
 
 ```
-├── data/          data description (data files via Google Drive)
-├── figures/       all generated figures
-├── results/       model results (CSV) and saved RF/LR runs
-├── report/        midterm report and final presentation (PDF)
+├── data/          data description (the data itself is on Google Drive)
+├── figures/       all figures, saved at 300 dpi
+├── results/       model results as CSV files
+├── report/        midterm report and final presentation slides (PDF)
 ├── src/           notebooks and scripts
 ├── .gitignore
 ├── LICENSE
@@ -62,25 +72,39 @@ python src/rf_lr_8020_jiayi.py evaluate --project-root . --output-dir results/rf
 └── environment.yml
 ```
 
-## Environment
+## What's where
 
-Python 3.14.6
+```
+├── data/
+│   └── data_description.txt          variable definitions (data files are on Google Drive)
+├── figures/                          all figures, saved at 300 dpi
+├── results/
+│   └── xgboost_results.csv           XGBoost scores for every stock, feature set and seed
+├── report/
+│   ├── midterm_report.pdf
+│   └── final_presentation.pdf
+├── src/
+│   ├── api_exploration/              early API tests (not needed to reproduce results)
+│   ├── collect_data.ipynb            pull news and prices from Alpaca
+│   ├── clean_data.ipynb              clean news text
+│   ├── eda.ipynb                     exploratory figures
+│   ├── eda_final_shared_jiayi.py     EDA on the shared RF/LR feature table
+│   ├── make_df.ipynb                 build features and FinBERT scores
+│   ├── svm.ipynb                     SVM model and SHAP
+│   ├── xgboost_model.ipynb           XGBoost model, permutation importance and SHAP
+│   └── rf_lr_8020_jiayi.py           random forest and logistic regression
+├── .gitignore
+├── LICENSE
+├── README.md
+└── environment.yml
+```
+To recreate the environment in one step:
 
-| Package | Version |
-| --- | --- |
-| pandas | 3.0.3 |
-| numpy | 2.4.6 |
-| scikit-learn | 1.9.0 |
-| xgboost | 3.2.0 |
-| shap | 0.52.0 |
-| matplotlib | 3.11.0 |
-| transformers | 5.20.1 |
-| torch | 2.13.0 |
-| pyarrow | 26.0.0 |
-| alpaca-py | 0.44.0 |
-| python-dotenv | 1.2.3 |
-| beautifulsoup4 | 4.15.0 |
+```bash
+conda env create -f environment.yml
+conda activate finmedia-stock-pred
+```
 
 ## License
 
-MIT License. See `LICENSE`.
+MIT License. Feel free to use and adapt the code! See `LICENSE` for details.
